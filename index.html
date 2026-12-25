@@ -398,8 +398,8 @@ function renderHome(){
 
   // every section she has answered, so nothing she did is out of sight
   const saved = Object.keys(store.progress).filter(k => {
-    const p = store.progress[k]; return p && p.res && Object.keys(p.res).length > 0 && k !== "mix:all";
-  }).map(k => ({k, p: store.progress[k], n: Object.keys(store.progress[k].res).length}))
+    const p = store.progress[k]; return p && p.res && Object.keys(p.res).length > 0 && k !== "mix:all" && !(k.indexOf("redo:") === 0);
+  }).map(k => ({k, p: store.progress[k], n: countAnswered(k, store.progress[k].qids)}))
     .sort((a,b) => b.n - a.n).slice(0,6);
   if(saved.length){
     h += `<div class="cards" style="margin-top:18px"><div class="tip" style="border:0;padding:0 0 6px"><b>Your saved work</b> - every section you have answered, newest first</div>`;
@@ -460,6 +460,24 @@ function renderBank(key){
 }
 /* ------------------------------------------------------------------ session */
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function baseOf(k){
+  const p = store.progress[k];
+  return (p && p.base) || k;
+}
+function mergedRes(base){
+  const out = {};
+  Object.keys(store.progress).forEach(k => {
+    const p = store.progress[k];
+    if(!p || !p.res) return;
+    if(((p.base) || k) !== base) return;
+    Object.keys(p.res).forEach(id => { out[id] = p.res[id]; });
+  });
+  return out;
+}
+function countAnswered(base, ids){
+  const m = mergedRes(base);
+  return ids.filter(id => Object.prototype.hasOwnProperty.call(m, id)).length;
+}
 function startSet(key, force){
   const ids = key === "mix:all" ? shuffle(allQids().slice())
     : key.startsWith("lec:") ? qidsForLecture(parseInt(key.slice(4), 10))
@@ -467,8 +485,7 @@ function startSet(key, force){
     : key.startsWith("set:") ? qidsForSet(key.slice(4))
     : null;
   if(!ids || !ids.length) return;
-  const prev = store.progress[key];
-  const prevN = prev && prev.res ? Object.keys(prev.res).length : 0;
+  const prevN = countAnswered(key, ids);
   if(prevN && !force){
     const ok = confirm("You already answered " + prevN + " question(s) here. Press OK to start this section again (its answers will be replaced), or Cancel to carry on where you stopped.");
     if(!ok){ resume(key); return; }
@@ -483,9 +500,13 @@ function startSet(key, force){
 }
 function startRedo(){
   const r = window.__redo; if(!r) return;
-  const key = "redo:" + Date.now();
-  store.progress[key] = {key, base:r.base, qids:r.ids, i:0, res:{}, pick:{}, title:r.title, done:false};
-  store.lastKey = key; save(); renderQuiz();
+  const base = r.base || store.lastKey;
+  const p = store.progress[base] || {key:base, base:base, qids:r.ids, i:0, res:{}, pick:{}, title:r.title, done:false};
+  p.key = base; p.base = base; p.qids = r.ids; p.i = 0; p.done = false;
+  p.title = p.title || r.title;
+  r.ids.forEach(id => { delete p.res[id]; delete p.pick[id]; });
+  store.progress[base] = p;
+  store.lastKey = base; save(); renderQuiz();
 }
 function firstUnanswered(p){
   for(let k = 0; k < p.qids.length; k++){
@@ -498,6 +519,10 @@ function resume(key){
   store.lastKey = key;
   const p = store.progress[key];
   if(p){
+    const m = mergedRes(baseOf(key));
+    p.qids.forEach(id => {
+      if(!Object.prototype.hasOwnProperty.call(p.res, id) && Object.prototype.hasOwnProperty.call(m, id)) p.res[id] = m[id];
+    });
     const k = firstUnanswered(p);
     p.i = k >= 0 ? k : 0;
   }
