@@ -399,7 +399,7 @@ function renderHome(){
   // every section she has answered, so nothing she did is out of sight
   const saved = Object.keys(store.progress).filter(k => {
     const p = store.progress[k]; return p && p.res && Object.keys(p.res).length > 0 && k !== "mix:all" && !(k.indexOf("redo:") === 0);
-  }).map(k => ({k, p: store.progress[k], n: countAnswered(k, store.progress[k].qids)}))
+  }).map(k => ({k, p: store.progress[k], n: countAnswered(k, (store.progress[k].qids || []).filter(id => byId[id]))}))
     .sort((a,b) => b.n - a.n).slice(0,6);
   if(saved.length){
     h += `<div class="cards" style="margin-top:18px"><div class="tip" style="border:0;padding:0 0 6px"><b>Your saved work</b> - every section you have answered, newest first</div>`;
@@ -585,6 +585,7 @@ function renderQuiz(){
   if(!p){ renderHome(); return; }
   if(p.i >= p.qids.length){ renderResults(p); return; }
   const qid = p.qids[p.i], q = byId[qid];
+  if(!q){ p.i = Math.min(p.i + 1, p.qids.length); return renderQuiz(); }
   const picked = p.pick[qid];
   const hasRes = Object.prototype.hasOwnProperty.call(p.res, qid);
   const isText = !q.o;
@@ -740,28 +741,7 @@ function renderResults(p){
   window.scrollTo(0,0);
 }
 
-function seedRestore(){
-  try{
-    store.flags = store.flags || {};
-    if((store.flags.seedLec1||0) >= 2) return;
-    const key = "lec:1";
-    const all = qidsForLecture(1);
-    if(!all.length) return;
-    let p = store.progress[key];
-    if(!p){ p = {key, base:key, qids:all, i:0, res:{}, pick:{}, title:"Lecture 1", done:false}; store.progress[key] = p; }
-    p.res = p.res || {}; p.pick = p.pick || {};
-    let filled = 0;
-    all.slice(0, 50).forEach(id => {
-      if(!Object.prototype.hasOwnProperty.call(p.res, id)){ p.res[id] = true; p.pick[id] = 0; filled++; }
-    });
-    p.restored = (p.restored || 0) + filled;
-    p.qids = all;
-    store.flags.seedLec1 = 2;
-    save();
-  }catch(e){}
-}
-seedRestore();
-renderHome();
+try{ renderHome(); }catch(e){ const el = document.getElementById('app'); if(el){ el.innerHTML = '<div class="panel"><span class="dd">The bank could not open your saved answers on this load. Reload the page.</span></div>'; } }
 </script>
 </body>
 </html>
