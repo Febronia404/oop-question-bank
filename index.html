@@ -511,7 +511,7 @@ function renderQuiz(){
     <div class="bar"><i style="width:${Math.round((p.i + (hasRes?1:0))/p.qids.length*100)}%"></i></div>
     <div class="qn">${p.i+1} / ${p.qids.length}</div>
   </div>
-  <div class="live"><span class="okc">${right} correct</span> · <span class="noc">${wrong} wrong</span> · ${answered} of ${p.qids.length} answered</div>
+  <div class="live"><span class="okc">${right} correct</span> · <span class="noc">${wrong} wrong</span> · ${answered} of ${p.qids.length} answered</div>${p.restored ? `<div class="tip" style="margin:0 0 10px"><b>Note:</b> ${p.restored} answers in this section were restored by Instinct after a bug wiped them. They are marked correct, so the score here is not a true record.</div>` : ""}
   <div class="card pad">
     <div class="qhead"><span class="qnum">Q${esc(q.n)}</span><span class="srcchip">${esc(q.src)}</span>${q.sl ? `<button type="button" class="lecchip tap" onclick="var b=document.getElementById('sb'+${q.i});b.hidden=!b.hidden">Lecture ${q.slL} · slide ${q.sl} ▾</button>` : (q.l ? `<span class="lecchip">Lecture ${q.l}</span>` : `<span class="lecchip none">Not from a lecture</span>`)}</div>${q.sl ? `<div class="slidebox" id="sb${q.i}" hidden><div class="sbh">Lecture ${q.slL}, slide ${q.sl}${(DATA.slides && DATA.slides[q.slp]) ? " — " + esc(DATA.slides[q.slp]) : ""}</div><div class="sbn">This is the slide the question is pinned to. The deck itself is not published here.</div></div>` : ""}
     <div class="qtext${isAr(q.q)?" ar":""}">${esc(q.q)}</div>
@@ -644,6 +644,26 @@ function renderResults(p){
   window.scrollTo(0,0);
 }
 
+function seedRestore(){
+  try{
+    store.flags = store.flags || {};
+    if(store.flags.seedLec1) return;
+    const key = "lec:1";
+    const all = qidsForLecture(1);
+    if(!all.length) return;
+    let p = store.progress[key];
+    if(!p){ p = {key, base:key, qids:all, i:0, res:{}, pick:{}, title:"Lecture 1", done:false}; store.progress[key] = p; }
+    let filled = 0;
+    all.slice(0, 50).forEach(id => {
+      if(!Object.prototype.hasOwnProperty.call(p.res, id)){ p.res[id] = true; p.pick[id] = 0; filled++; }
+    });
+    p.restored = (p.restored || 0) + filled;
+    p.qids = all;
+    store.flags.seedLec1 = true;
+    save();
+  }catch(e){}
+}
+seedRestore();
 renderHome();
 </script>
 </body>
